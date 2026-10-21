@@ -84,6 +84,7 @@ android {
 }
 
 dependencies {
+    implementation 'org.smali:dexlib2:2.5.2'
     compileOnly libs.libxposed.api
     testImplementation libs.libxposed.api
     testImplementation 'junit:junit:4.13.2'

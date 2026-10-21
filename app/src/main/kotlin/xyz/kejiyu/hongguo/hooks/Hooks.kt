@@ -206,6 +206,7 @@ object Hooks {
     private val hideClasses: List<String> get() = listOf(gNames.hideView1, gNames.hideView2).filter { it.isNotBlank() }
     @Volatile private var gNames: TargetNames.Names = TargetNames.CN
     @Volatile private var gQualityNames = QualityTargetNames.forVersion(TargetNames.CN_PACKAGE, null, TargetNames.CN)
+    @Volatile private var gQualityStatus = "正在识别播放器"
     @Volatile private var gPkg = TargetNames.CN_PACKAGE
     @Volatile private var gTargetVersionName = "未知"
     @Volatile private var gTargetVersionCode = -1L
@@ -2651,6 +2652,27 @@ object Hooks {
         }
     }
 
+    private fun replayDiscoveredQuality(pending: QualityPlaybackBuffer.Pending) {
+        if (pending.controller.javaClass.name != gQualityNames.resolutionController) return
+        val field = pending.controller.javaClass.getDeclaredField(gQualityNames.resolutionEngineField)
+            .apply { isAccessible = true }
+        if (field.get(pending.controller) !== pending.engine) return
+        // Remember the verified model even when manual selection cancels this
+        // automatic replay: explicitly enabling the feature must still work.
+        if (gQualityNames.resolutionApplyMethod.isBlank()) gEngineMaxResolution[pending.engine] = pending.highest
+        else gControllerMaxResolution[pending.controller] = pending.highest
+        val nativeSelection = "${gQualityNames.resolutionController}#${gQualityNames.resolutionApplyMethod}"
+        if (nativeSelection in pending.selectionCallers ||
+            (gQualityNames.resolutionApplyMethod.isBlank() && pending.selectionCallers.isNotEmpty())) {
+            LogUtil.info("画质冷启动补应用跳过：保留用户手动选择")
+            return
+        }
+        if (gQualityNames.resolutionApplyMethod.isBlank()) applyHighestToKnownEngines()
+        else if (gMasterOn && gMaxQualityOn && applyHighestViaController(pending.controller, pending.highest)) {
+            LogUtil.incr("maxQualityColdReplay")
+        }
+    }
+
     private fun applyHighestToKnownEngines() {
         if (!gMasterOn || !gMaxQualityOn) return
 
@@ -3402,8 +3424,8 @@ object Hooks {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { topMargin = dp(act, 7f) })
             }
-            if (gQualityNames.resolutionController.isNotBlank()) {
-                addSwitch("默认最高画质", "播放时自动选择当前视频支持的最高画质", { gMaxQualityOn }, {
+            run {
+                addSwitch("默认最高画质", "自动选择视频支持的最高画质 · $gQualityStatus", { gMaxQualityOn }, {
                     gMaxQualityOn = it
                     if (it) mainHandler.post { applyHighestToKnownEngines() }
                 }, "max_quality")
@@ -4110,7 +4132,8 @@ object Hooks {
         gTargetVersionCode = detected.second
 
         gNames = TargetNames.namesFor(pkg, detected.first, classLoader)
-        gQualityNames = QualityTargetNames.forVersion(pkg, detected.first, gNames, classLoader)
+        gQualityNames = QualityTargetNames.Names("", emptyList(), "", "")
+        gQualityStatus = "正在识别播放器"
 
         if (gNames.useLegacySeedIds) seedIds.forEach { gTargetIdSet.add(it) }
         gNames.staticHideIds.forEach { gTargetIdSet.add(it) }
@@ -4466,17 +4489,20 @@ object Hooks {
             }
         }
 
-        if (gQualityNames.resolutionController.isNotBlank()) {
-            try {
-                val controllerClass = Class.forName(gQualityNames.resolutionController, false, classLoader)
-                val engineField = controllerClass.getDeclaredField(gQualityNames.resolutionEngineField).apply { isAccessible = true }
-                for ((methodIndex, methodName) in gQualityNames.resolutionModelMethods.withIndex()) {
-                    ham(controllerClass, methodName, "maxQualityModel_${methodIndex}") { chain ->
+        fun installQualityHooks(profile: QualityTargetNames.Names): Boolean {
+            return try {
+                val controllerClass = Class.forName(profile.resolutionController, false, classLoader)
+                val engineField = controllerClass.getDeclaredField(profile.resolutionEngineField).apply { isAccessible = true }
+                val modelMethods = QualityTargetResolver.modelMethods(profile, controllerClass)
+                var installed = 0
+                for ((methodIndex, method) in modelMethods.withIndex()) {
+                    module.hook(method).setId("maxQualityModel_${methodIndex}")
+                        .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(Hooker { chain ->
                         val controller = chain.thisObject
                         val model = try { chain.getArg(0) } catch (_: Throwable) { null }
                         val highest = findHighestResolution(model)
 
-                        if (gQualityNames.resolutionApplyMethod.isBlank()) {
+                        if (profile.resolutionApplyMethod.isBlank()) {
 
                             try {
                                 val engineBefore = if (controller != null) engineField.get(controller) else null
@@ -4490,7 +4516,7 @@ object Hooks {
                         try {
                             if (highest != null) {
                                 LogUtil.info("最高画质：检测到 $highest rank=${resolutionRank(highest)}")
-                                if (gQualityNames.resolutionApplyMethod.isNotBlank()) {
+                                if (profile.resolutionApplyMethod.isNotBlank()) {
 
                                     if (gMasterOn && gMaxQualityOn) applyHighestViaController(controller, highest)
                                 } else {
@@ -4502,10 +4528,12 @@ object Hooks {
                             LogUtil.warn("最高画质：应用失败: $e")
                         }
                         result
-                    }
+                    })
+                    installed++
                 }
+                check(installed > 0) { "No verified VideoModel hooks installed" }
 
-                if (gQualityNames.resolutionApplyMethod.isBlank()) {
+                if (profile.resolutionApplyMethod.isBlank()) {
                     val engineClass = Class.forName("com.ss.ttvideoengine.TTVideoEngine", false, classLoader)
                     ham(engineClass, "configResolution", "maxQualityConfig") { chain ->
                         if (!gMasterOn || !gMaxQualityOn) return@ham chain.proceed()
@@ -4524,14 +4552,103 @@ object Hooks {
                         } catch (_: Throwable) {}
                         chain.proceed()
                     }
-                    LogUtil.info("  ✓ 默认最高画质 ${gQualityNames.resolutionController} + TTVideoEngine")
+                    LogUtil.info("  ✓ 默认最高画质 ${profile.resolutionController} + TTVideoEngine | models=$installed")
                 } else {
-                    LogUtil.info("  ✓ 默认最高画质 ${gQualityNames.resolutionController}.${gQualityNames.resolutionApplyMethod}（原生切画质链）")
+                    LogUtil.info("  ✓ 默认最高画质 ${profile.resolutionController}.${profile.resolutionApplyMethod}（原生切画质链）| models=$installed")
                 }
+                true
             } catch (e: Throwable) {
+                gQualityStatus = "Hook 安装失败"
                 LogUtil.warn("  默认最高画质 Hook 失败: $e")
+                false
             }
         }
+
+        // Observe stable SDK boundaries only during cold discovery. Observers
+        // never change arguments or engine state; they let us replay a model
+        // loaded before the background DEX scan has finished.
+        val buffer = QualityPlaybackBuffer()
+        try {
+            val sdk = Class.forName("com.ss.ttvideoengine.TTVideoEngine", false, classLoader)
+            sdk.declaredMethods.filter {
+                (it.name == "setVideoEngineCallback" && it.parameterTypes.firstOrNull()?.name == "com.ss.ttvideoengine.VideoEngineCallback") ||
+                    (it.name == "setVideoModel" && it.parameterTypes.firstOrNull()?.name == "com.ss.ttvideoengine.model.VideoModel") ||
+                    (it.name == "configResolution" && it.parameterTypes.map { type -> type.name } == listOf("com.ss.ttvideoengine.Resolution"))
+            }.forEachIndexed { index, method ->
+                module.hook(method).setId("qualityColdObserve_$index")
+                    .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE).intercept(Hooker { chain ->
+                        val engine = chain.thisObject
+                        val ticket = if (engine == null) null else when (method.name) {
+                            "setVideoEngineCallback" -> buffer.controller(engine, chain.getArg(0))
+                            "setVideoModel" -> buffer.modelIfOpen(engine) { findHighestResolution(chain.getArg(0)) }
+                            else -> {
+                                buffer.observeSelection(engine) {
+                                    Thread.currentThread().stackTrace.map { "${it.className}#${it.methodName}" }.toSet()
+                                }
+                                null
+                            }
+                        }
+                        var success = false
+                        try { chain.proceed().also { success = true } }
+                        finally { buffer.complete(ticket, success) }
+                    })
+            }
+        } catch (e: Throwable) { LogUtil.warn("画质冷启动观察不可用: $e") }
+
+        val discoveryStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun startQualityDiscovery(ctx: Context) {
+            if (!discoveryStarted.compareAndSet(false, true)) return
+            kotlin.concurrent.thread(name = "hongguo-quality-discovery", isDaemon = true) {
+                val start = android.os.SystemClock.elapsedRealtime()
+                val resolved = try {
+                    val prefs = ctx.getSharedPreferences("hongguo_quality_discovery", Context.MODE_PRIVATE)
+                    val cache = object : QualityTargetResolver.Cache {
+                        override var record: String?
+                            get() = prefs.getString("record", null)
+                            set(value) { prefs.edit().putString("record", value).apply() }
+                    }
+                    val info = ctx.applicationInfo
+                    val paths = listOf(info.sourceDir) + info.splitSourceDirs.orEmpty().toList()
+                    QualityTargetResolver.resolve(pkg, detected.first, gNames, classLoader, paths, cache,
+                        scan = { QualityDexScanner.discover(it, LogUtil::warn) }, report = LogUtil::warn)
+                } catch (e: Exception) {
+                    LogUtil.warn("画质识别初始化失败: $e")
+                    QualityTargetResolver.Result(null, "unresolved", null)
+                }
+                LogUtil.info("画质入口识别 | source=${resolved.source} | apk=${resolved.fingerprint?.take(12)} | elapsed=${android.os.SystemClock.elapsedRealtime() - start}ms")
+                mainHandler.post {
+                    gQualityNames = resolved.names ?: QualityTargetNames.Names("", emptyList(), "", "")
+                    gQualityStatus = when (resolved.source) {
+                        "dex" -> "已自动识别"
+                        "cache" -> "已验证缓存"
+                        "verified-map" -> "使用已验证兼容配置"
+                        else -> "识别失败，请查看日志"
+                    }
+                    val installed = resolved.names?.let(::installQualityHooks) == true
+                    val replay: (QualityPlaybackBuffer.Pending) -> Unit = replay@{ observation ->
+                        val pending = buffer.consume(observation) ?: return@replay
+                        if (!installed) return@replay
+                        try { replayDiscoveredQuality(pending) }
+                        catch (e: Exception) { LogUtil.warn("画质冷启动补应用失败: $e") }
+                    }
+                    buffer.close { pending ->
+                        if (Looper.myLooper() == Looper.getMainLooper()) replay(pending)
+                        else mainHandler.post { replay(pending) }
+                    }
+                }
+            }
+        }
+        val qualityContext = appCtx
+        if (qualityContext != null) startQualityDiscovery(qualityContext)
+        else try {
+            module.hook(android.app.Application::class.java.getDeclaredMethod("attach", Context::class.java))
+                .setId("qualityAttachContext").setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                .intercept(Hooker { chain ->
+                    val result = chain.proceed()
+                    (chain.getArg(0) as? Context)?.let(::startQualityDiscovery)
+                    result
+                })
+        } catch (e: Throwable) { LogUtil.warn("画质识别等待 Context 失败: $e") }
 
         try {
             val c = Class.forName("android.app.Activity", false, classLoader)

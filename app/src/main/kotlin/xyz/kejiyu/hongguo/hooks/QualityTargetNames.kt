@@ -8,6 +8,7 @@ internal object QualityTargetNames {
         val resolutionEngineField: String,
         val resolutionApplyMethod: String,
         val resolutionUserSelectionField: String = "",
+        val resolutionModelSignatures: List<String> = emptyList(),
     )
 
     fun forVersion(pkg: String, versionName: String?, fallback: TargetNames.Names, classLoader: ClassLoader? = null): Names {

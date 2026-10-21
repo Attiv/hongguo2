@@ -1,0 +1,11 @@
+Automatic quality discovery uses:
+
+org.smali:dexlib2:2.5.2
+https://github.com/JesusFreke/smali/tree/v2.5.2/dexlib2
+BSD / Apache 2.0. See dexlib2-NOTICE.txt and Apache-2.0.txt.
+
+com.google.guava:guava:27.1-android and failureaccess:1.0.1
+https://github.com/google/guava
+Copyright (C) Google Inc. Licensed under Apache 2.0 (Apache-2.0.txt).
+
+Only code needed for reading DEX metadata is retained in the optimized APK.
