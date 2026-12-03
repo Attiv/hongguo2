@@ -44,8 +44,9 @@ class NativeVideoLayoutTest {
     }
 
     private fun call(name: String) {
-        Hooks::class.java.getDeclaredMethod(name, Activity::class.java).apply { isAccessible = true }
-            .invoke(Hooks, activity)
+        Hooks::class.java.declaredMethods.single {
+            it.name.substringBefore('$') == name && it.parameterTypes.contentEquals(arrayOf(Activity::class.java))
+        }.apply { isAccessible = true }.invoke(Hooks, activity)
     }
 
     private fun geometry() = listOf(
@@ -81,6 +82,15 @@ class NativeVideoLayoutTest {
         val before = geometry()
         call("applyNavBar")
         call("showNavBar")
+        assertEquals(before, geometry())
+    }
+
+    @Test fun navigationPolicyKeepsNativeGeometryWhenHidingAndRestoring() {
+        val before = geometry()
+        call("applyNavigationBarPolicy")
+        assertEquals(before, geometry())
+        field("gNavBarOff", false)
+        call("applyNavigationBarPolicy")
         assertEquals(before, geometry())
     }
 
