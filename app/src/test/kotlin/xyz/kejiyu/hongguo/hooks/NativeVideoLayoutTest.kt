@@ -7,7 +7,9 @@ import android.graphics.Color
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,6 +20,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
 class NativeVideoLayoutTest {
+    class ShortSeriesTestActivity : Activity()
+
     private lateinit var activity: Activity
 
     @Before fun setUp() {
@@ -37,6 +41,16 @@ class NativeVideoLayoutTest {
         field("gMasterOn", true)
         field("gStatusOn", true)
         field("gNavBarOff", true)
+        Hooks.gStatusPauseShowOn = false
+        Hooks.gVideoPaused = false
+    }
+
+    @After fun tearDown() {
+        StatusScreenPolicy.setEnabled(null, false)
+        StatusScreenRules.stopWatching()
+        Hooks.gCurrentActivity = null
+        Hooks.gStatusPauseShowOn = false
+        Hooks.gVideoPaused = false
     }
 
     private fun field(name: String, value: Any) {
@@ -98,6 +112,43 @@ class NativeVideoLayoutTest {
         val before = geometry()
         call("showStatusBar")
         call("showNavBar")
+        assertEquals(before, geometry())
+    }
+
+    @Test fun pageExceptionSurvivesLateStatusHideCallback() {
+        Hooks.gPkg = "com.phoenix.read"
+        Hooks.gTargetVersionCode = 74767L
+        Hooks.gCurrentActivity = activity
+        val prefs = activity.getSharedPreferences("status-page-merge-test", 0)
+        prefs.edit().clear().commit()
+        StatusScreenPolicy.load(prefs)
+        StatusScreenPolicy.setSelected(prefs, "activity:${activity.javaClass.name}", true)
+        StatusScreenPolicy.setEnabled(prefs, true)
+        StatusScreenRules.changed()
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        activity.window.attributes = activity.window.attributes.apply {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+        }
+        assertTrue(StatusScreenRules.keepVisible(activity))
+        Hooks.showStatusBar(activity)
+        assertEquals(0, activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        val before = geometry()
+        Hooks.applyCleanTop(activity)
+        assertEquals(before, geometry())
+    }
+
+    @Test fun pauseVisibilitySurvivesLateStatusHideCallback() {
+        activity = Robolectric.buildActivity(ShortSeriesTestActivity::class.java).setup().get()
+        Hooks.gPkg = activity.packageName
+        Hooks.gCurrentActivity = activity
+        Hooks.gStatusPauseShowOn = true
+        Hooks.gVideoPaused = true
+        activity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        assertTrue(Hooks.shouldShowStatusBarOnPause(activity))
+        Hooks.showStatusBar(activity)
+        assertEquals(0, activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        val before = geometry()
+        Hooks.applyCleanTop(activity)
         assertEquals(before, geometry())
     }
 
