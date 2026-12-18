@@ -5,10 +5,12 @@ import android.os.SystemClock
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
 import xyz.kejiyu.hongguo.hooks.Hooks
+import xyz.kejiyu.hongguo.hooks.HostLoader
 import xyz.kejiyu.hongguo.hooks.AutoClose
 import xyz.kejiyu.hongguo.hooks.CloudControlUnlock
 import xyz.kejiyu.hongguo.hooks.StartupManualPlayback
 import xyz.kejiyu.hongguo.hooks.StartupHistory
+import xyz.kejiyu.hongguo.hooks.PugcFilter
 
 class MainHook : XposedModule() {
 
@@ -85,9 +87,16 @@ class MainHook : XposedModule() {
                 LogUtil.info("业务Hook已跳过 | 原因=WebView沙箱或渲染进程 | process=$proc")
                 return
             }
+            HostLoader.report(param.classLoader, pkg, proc)
+            if (!HostLoader.usable(param.classLoader)) {
+                LogUtil.warn("业务Hook已跳过 | 原因=当前实例ClassLoader无法解析宿主业务类，疑似另一个框架实例已接管本进程 | package=$pkg | process=$proc | loader=${param.classLoader.javaClass.name}@${System.identityHashCode(param.classLoader)}")
+                return
+            }
             LogUtil.info("业务Hook开始安装 | package=$pkg | process=$proc | mainProcess=${proc == pkg}")
             try {
                 HostCrashReporter.install(this, pkg, proc)
+                Hooks.gPkg = pkg
+                PugcFilter.install(this, param.classLoader, pkg)
                 StartupManualPlayback.install(this, param.classLoader, pkg, proc)
                 AutoClose.install(this, pkg, proc)
                 StartupHistory.install(this, param.classLoader, pkg)

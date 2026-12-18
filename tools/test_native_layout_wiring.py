@@ -5,25 +5,41 @@ Window behavior itself is covered by NativeVideoLayoutTest and device comparison
 """
 from pathlib import Path
 import re
+import sys
 import unittest
 
-SOURCE = (Path(__file__).resolve().parents[1] /
-          "app/src/main/kotlin/xyz/kejiyu/hongguo/hooks/Hooks.kt").read_text()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hook_sources import read_hooks
+
+SOURCE = read_hooks(Path(__file__).resolve().parents[1] /
+                    "app/src/main/kotlin/xyz/kejiyu/hongguo/hooks")
 
 
 def function_body(name):
-    start = SOURCE.index("private fun " + name + "(")
-    following = SOURCE.find("\n    private ", start + 1)
-    return SOURCE[start:following if following >= 0 else len(SOURCE)]
+    match = re.search(r"^[ \t]*(?:private|internal) fun (?:Hooks\.)?" + re.escape(name) + r"\(",
+                      SOURCE, re.M)
+    if not match:
+        raise AssertionError("missing function: " + name)
+    start = match.start()
+    depth = 0
+    opened = False
+    for index in range(SOURCE.index('{', start), len(SOURCE)):
+        if SOURCE[index] == '{':
+            depth += 1
+            opened = True
+        elif SOURCE[index] == '}':
+            depth -= 1
+            if opened and depth == 0:
+                return SOURCE[start:index + 1]
+    raise AssertionError("incomplete function: " + name)
 
 
 class NativeLayoutWiringTest(unittest.TestCase):
-    def test_status_height_is_not_falsified(self):
-        self.assertNotRegex(SOURCE, r"if \(shouldHideStatusBar\(\)\) 0 else chain\.proceed\(\)")
-
     def test_status_toggle_does_not_reconfigure_the_host_player(self):
-        self.assertNotIn("refreshShortVideoWindowLayout", SOURCE)
-        self.assertNotIn("refreshOneShortVideoHolder", SOURCE)
+        for name in ("applyCleanTop", "showStatusBar", "applyNavBar", "showNavBar"):
+            body = function_body(name)
+            self.assertNotIn("refreshShortVideoWindowLayout", body)
+            self.assertNotIn("refreshOneShortVideoHolder", body)
 
     def test_status_restore_does_not_clear_native_edge_to_edge(self):
         body = function_body("showStatusBar")

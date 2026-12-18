@@ -58,9 +58,14 @@ class NativeVideoLayoutTest {
     }
 
     private fun call(name: String) {
-        Hooks::class.java.declaredMethods.single {
-            it.name.substringBefore('$') == name && it.parameterTypes.contentEquals(arrayOf(Activity::class.java))
-        }.apply { isAccessible = true }.invoke(Hooks, activity)
+        when (name) {
+            "applyCleanTop" -> Hooks.applyCleanTop(activity)
+            "showStatusBar" -> Hooks.showStatusBar(activity)
+            "applyNavigationBarPolicy" -> Hooks.applyNavigationBarPolicy(activity)
+            "applyNavBar" -> Hooks.applyNavBar(activity)
+            "showNavBar" -> Hooks.showNavBar(activity)
+            else -> error("Unknown Hooks method: $name")
+        }
     }
 
     private fun geometry() = listOf(
@@ -117,7 +122,7 @@ class NativeVideoLayoutTest {
 
     @Test fun pageExceptionSurvivesLateStatusHideCallback() {
         Hooks.gPkg = "com.phoenix.read"
-        Hooks.gTargetVersionCode = 74767L
+        Hooks.gTargetVersionCode = CnHost.CODE
         Hooks.gCurrentActivity = activity
         val prefs = activity.getSharedPreferences("status-page-merge-test", 0)
         prefs.edit().clear().commit()
