@@ -34,8 +34,8 @@
 | 项目 | 当前源码配置 |
 | :--- | :--- |
 | 模块包名 | `xyz.kejiyu.hongguo` |
-| 模块版本 | `1.1.2` |
-| Version Code | `20261220` |
+| 模块版本 | `1.1.3` |
+| Version Code | `20261225` |
 | 最低 Android 版本 | Android 10（API 29） |
 | Xposed 接口 | libxposed API 102 |
 
@@ -49,7 +49,8 @@
 
 | 客户端 | 包名 | 源码中配置的适配版本 | Version Code |
 | :--- | :--- | :--- | :--- |
-| 红果免费短剧（国内版） | `com.phoenix.read` | `7.5.1.17` | `75117` |
+| 红果免费短剧（国内版） | `com.phoenix.read` | `7.5.1.64` | `75164` |
+| 红果免费短剧（国内旧版） | `com.phoenix.read` | `6.3.5.99` | `63599` |
 | 红果短剧（海外版） | `com.phoenix.read.oversea.gp` | `7.4.3.32` | `74332` |
 
 > **兼容性说明**
@@ -62,6 +63,16 @@
 ---
 
 ## 功能特性
+
+### 1.1.3 新增功能与修复
+
+·适配
+国内7.5.1.64版本、旧版6.3.5.99版本
+
+·新增
+配置备份到 WebDAV
+隐藏我的页大横幅
+模块界面显示启用状态
 
 ### 1.1.2 新增功能与修复
 
@@ -256,52 +267,6 @@
 ### 为什么 APK 无法安装？
 
 未签名 APK 需要先签名。如果设备上已安装使用其他密钥签名的同包名版本，也可能无法直接覆盖安装。
-
----
-
-## 从源码构建与验证
-
-需要 JDK 17 或兼容版本、Android SDK Platform 36，以及网络可访问的 Gradle／Maven 依赖。推荐使用项目自带的 Gradle Wrapper。
-
-```bash
-chmod +x gradlew
-./gradlew assembleRelease --no-daemon
-```
-
-使用 `ANDROID_HOME`／`ANDROID_SDK_ROOT` 指定 SDK，或在本机创建不提交的 `local.properties`。构建产物位于 `app/build/outputs/apk/release/`；没有本地签名配置时生成未签名 Release APK，需要签名后才能安装。
-
-如需沿用自己的发布证书，将 `keystore.properties.example` 复制为 `keystore.properties`，在本机填写证书路径、别名和密码。不要提交实际证书或密码，也不要用新的证书替换已有安装所用证书。仓库提供 GitHub Actions 构建流程；默认不含私有签名资料。若自行配置 CI 签名，请在 GitHub Settings → Secrets and variables → Actions 添加机密和变量，不要把密钥写入源码或工作流。
-
-### 源码回归工具
-
-```bash
-python3 tools/verify_query_coverage.py
-python3 tools/run_query_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_startup_update_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_bottom_tab_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_home_channel_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_cloud_unlock_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_panel_ui_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_mine_sidebar_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_mine_cards_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_quality_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_ui_refresh_regression.py --gradle-cache "$HOME/.gradle"
-python3 tools/run_auto_fullscreen_regression.py --gradle-cache "$HOME/.gradle"
-```
-
-`--gradle-cache` 需指向已有对应编译依赖的 Gradle 用户目录。面板测试使用 JVM／Robolectric，不会安装或主动启动客户端；单次闪退测试在模拟环境运行，不会主动使手机上的客户端崩溃。
-
-### 适配原包校验
-
-`analysis-targets.json` 保存当前适配包名、版本和 SHA-256，不包含第三方 APK。需要运行原包证据脚本时，在本机 `analysis-apks/` 放置具有合法来源且哈希匹配的原包，文件名以清单中的 `sourcePath` 为准，再运行：
-
-```bash
-python3 tools/verify_analysis_targets.py --aapt2 /path/to/aapt2
-```
-
-这些 APK 和分析缓存均已加入忽略规则。源码构建不要求提供宿主原包；缺失或哈希不符时不要拿旧 DEX 缓存替代，也不要为了通过校验自动刷新白名单。
-
-本仓库保留应用源码、资源、Gradle Wrapper、构建配置及回归／证据脚本，排除签名资料、访问令牌、本机 SDK 配置、构建产物、IDE 缓存和第三方反编译 DEX。现有 GPL-3.0 许可证保持不变。
 
 ---
 
