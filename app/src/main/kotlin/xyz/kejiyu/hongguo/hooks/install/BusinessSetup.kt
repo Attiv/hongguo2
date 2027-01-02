@@ -10,6 +10,7 @@ import xyz.kejiyu.hongguo.MainHook
 
 internal fun Hooks.installBusinessHooksInternal(module: MainHook, classLoader: ClassLoader, pkg: String, resolved: TargetNames.Names? = null) {
     installBusinessSetup(module, classLoader, pkg, resolved)
+    OfficialIdentity.install(module)
     try {
         ReaderFontStore.attach(appCtx)
         val installed = ReaderFontHooks.install(module, classLoader)
@@ -29,25 +30,34 @@ internal fun Hooks.installBusinessHooksInternal(module: MainHook, classLoader: C
     installInteractionHooks(module, classLoader, pkg)
     ShareVideoEntry.install(module, classLoader)
     CatalogDiagnostics.install(module, classLoader)
+    WatchStatBoost.install(module, classLoader)
     HomeChannelControls.install(module, classLoader)
     BottomTabControls.install(module, classLoader)
     MineSidebarControls.install(module, classLoader, appCtx)
+    HomeMenuControls.install(module, classLoader)
     MineCardsControls.install(module, classLoader, appCtx)
+    MineBannerHide.install(module, classLoader)
     HistoryEditLayout.install(module, classLoader)
     installRightBindingFix(module, classLoader)
     installCommentCountLoading(module, classLoader)
-    CommentPromotionHooks.install(module, classLoader, gNames.commentPromotionStateClass, gNames.commentPromotionTextFields)
+    if (gNames.hostUiFamily != "native_views")
+        CommentPromotionHooks.install(module, classLoader, gNames.commentPromotionStateClass, gNames.commentPromotionTextFields)
+    else LogUtil.info("当前使用原生 Dialog 评论，不安装 KMP 评论状态 Hook")
     installQualityBusinessHooks(module, classLoader, pkg)
     installWindowBusinessHooks(module, classLoader, pkg)
     installSpeedHooks(module, classLoader, pkg)
     installPugcFilterHook(module, classLoader)
     installAutoFullscreenHooks(module, classLoader)
     installPlaybackHooks(module, classLoader, pkg)
+    installWatchTimeHooks(module, classLoader)
+    installFilingWatermarkHook(module, classLoader)
+    installCommentSearchHook(module, classLoader)
     PreplayOverlayRecovery.install(module, classLoader, gNames.shortPlayerClass)
     installContentHooks(module, classLoader, pkg)
     installCnSeriesBottomReserveHooks(module)
     installLifecycleSettingsHooks(module, classLoader, pkg)
     installAdVipHooks(module, classLoader, pkg)
+    NetDiag.install(module, classLoader)
     LogUtil.info("installBusinessHooks done")
     LogUtil.diagDump(true)
 }
@@ -61,7 +71,10 @@ internal fun Hooks.installStartupUiHooks(module: MainHook) {
                 val result = chain.proceed()
                 try {
                     val context = chain.getArg(0) as? Context
-                    if (context != null && context.packageName == gPkg) initPrefs(context)
+                    if (context != null && context.packageName == gPkg) {
+                        initPrefs(context)
+                        OfficialIdentity.onContextReady(context)
+                    }
                 } catch (e: Throwable) {
                     LogUtil.warn("Application 初始化重试: ${e.javaClass.simpleName}")
                 }
@@ -84,12 +97,14 @@ internal fun Hooks.installStartupUiHooks(module: MainHook) {
                     if (target) {
                         try { initPrefs(activity!!.applicationContext) } catch (_: Throwable) {}
                     }
+                    if (target && method.name == "callActivityOnResume") {
+                        try { OfficialIdentity.onActivityResumed(activity!!) } catch (_: Throwable) {}
+                    }
                     val creating = target && method.name == "callActivityOnCreate"
                     if (creating) NativeStatusBarState.beginCreate()
                     val result = try { chain.proceed() } finally { if (creating) NativeStatusBarState.endCreate() }
                     if (target) {
                         try {
-                            NativeStatusBarState.capture(activity!!)
                             if (!gMasterOn && gMasterRestorePending) restoreMasterDisabledUi(activity, "lifecycle-ready")
                             scheduleStartupUiApply(activity)
                         } catch (e: Throwable) {
@@ -108,6 +123,7 @@ internal fun Hooks.installBusinessSetup(module: MainHook, classLoader: ClassLoad
     LogUtil.info("── installBusinessHooks ── pkg=$pkg")
     gUiResourcesReady = false
     gTargetIdSet.clear()
+    gAlwaysHideIdSet.clear()
     gRightContainerIdSet.clear()
     gProgressIdSet.clear()
     gPauseRestoreIdSet.clear()
@@ -143,6 +159,6 @@ internal fun Hooks.installBusinessSetup(module: MainHook, classLoader: ClassLoad
     gNames.pauseRestoreIds.forEach { gPauseRestoreIdSet.add(it) }
     gNames.staticPlayerToolbarIds.forEach { gPlayerToolbarIdSet.add(it) }
     LogUtil.info("目标兼容配置=${gNames.profileId} | detectedVersion=${gTargetVersionName}(${gTargetVersionCode}) | shortHolder=${gNames.shortHolder} | holderBaseS1=${gNames.holderBaseS1} | toolbarBase=${gNames.toolbarBase} | kmpVipModel=${gNames.kmpVipModel}")
-    LogUtil.info("资源兼容：hideIds=${gTargetIdSet.joinToString { "0x%08X".format(it) }} | rightIds=${gRightContainerIdSet.joinToString { "0x%08X".format(it) }} | progressIds=${gProgressIdSet.joinToString { "0x%08X".format(it) }} | pauseIds=${gPauseRestoreIdSet.joinToString { "0x%08X".format(it) }}")
+    LogUtil.info("资源兼容：hideIds=${gTargetIdSet.joinToString { "0x%08X".format(it) }} | alwaysIds=${gAlwaysHideIdSet.joinToString { "0x%08X".format(it) }} | rightIds=${gRightContainerIdSet.joinToString { "0x%08X".format(it) }} | progressIds=${gProgressIdSet.joinToString { "0x%08X".format(it) }} | pauseIds=${gPauseRestoreIdSet.joinToString { "0x%08X".format(it) }}")
 
 }

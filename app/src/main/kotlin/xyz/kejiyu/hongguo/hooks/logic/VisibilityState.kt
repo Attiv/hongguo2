@@ -7,6 +7,10 @@ import xyz.kejiyu.hongguo.LogUtil
 
 internal fun Hooks.cachedUiVisibility(view: View): Int? {
     if (!gMasterOn || isVideoRenderNode(view)) return null
+    try {
+        if (gRelatedSearchHideOn && view.id > 0 && gAlwaysHideIdSet.contains(view.id)) return View.GONE
+    } catch (_: Exception) {
+    }
     if (isMainBottomNavContainer(view) || isNativeVideoFeedBottomMask(view)) return if (bottomTabsHidden()) View.GONE else null
     if (qualityNoticeBlockingEnabled() && isKnownQualityNoticeView(view)) return View.GONE
     if (pauseRestoreActive()) return null
@@ -15,6 +19,11 @@ internal fun Hooks.cachedUiVisibility(view: View): Int? {
     if (gKnownHomeTabViews.containsKey(view)) return if (gHomeTabsOn) View.INVISIBLE else null
     if (gKnownHomeMenuViews.containsKey(view)) return if (gHomeMenuOn) View.GONE else null
     if (gKnownHomeSearchViews.containsKey(view)) return if (gHomeSearchOn) View.GONE else null
+    if (gNames.hostUiFamily == "native_views" && view.javaClass.name == gNames.videoInfoHeaderClass &&
+        (gVideoInfoOn || gControlOn)) {
+        synchronized(gKnownVideoInfoViews) { gKnownVideoInfoViews[view] = true }
+        return View.GONE
+    }
     if (gKnownVideoInfoViews.containsKey(view)) return if (gVideoInfoOn) View.GONE else null
     if (gKnownDanmakuViews.containsKey(view)) return if (gDanmakuOn) View.GONE else null
     if (gKnownFullscreenWatchViews.containsKey(view)) return if (gFullscreenWatchHideOn) View.GONE else null

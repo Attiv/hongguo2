@@ -17,10 +17,23 @@ import xyz.kejiyu.hongguo.hooks.TargetNames
 
 class MainActivity : Activity() {
 
+    companion object {
+        private const val LSPOSED_MANAGER_PACKAGE = "org.lsposed.manager"
+        private const val PREF_DETECT = "kejiyu_detect"
+        private const val KEY_APP_LIST_ASKED = "app_list_notice_asked"
+        private const val KEY_APP_LIST_AGREED = "app_list_detect_agreed"
+        private const val KEY_APP_LIST_SUPPRESSED = "app_list_notice_suppressed"
+    }
+
     private lateinit var tvVersion: TextView
     private lateinit var tvTargetVersions: TextView
     private lateinit var tvStatus: TextView
     private lateinit var btnLauncherIcon: TextView
+    private lateinit var badgeXposed: View
+    private lateinit var badgeXposedDot: View
+    private lateinit var tvXposedStatus: TextView
+    private lateinit var tvLsposedStatus: TextView
+    private val xposedListener: () -> Unit = { applyXposedBadge() }
     private var currentVersion: String = ""
     private var launcherStateChanging = false
 
@@ -33,6 +46,15 @@ class MainActivity : Activity() {
         tvTargetVersions = findViewById(R.id.tv_target_versions)
         tvStatus = findViewById(R.id.tv_update_status)
         btnLauncherIcon = findViewById(R.id.btn_launcher_icon)
+        badgeXposed = findViewById(R.id.badge_xposed)
+        badgeXposedDot = findViewById(R.id.badge_xposed_dot)
+        tvXposedStatus = findViewById(R.id.tv_xposed_status)
+        tvLsposedStatus = findViewById(R.id.tv_lsposed_status)
+
+        XposedStatus.initialize(applicationContext)
+        applyXposedBadge()
+        applyLsposedStatus()
+        maybeShowAppListNotice()
 
         currentVersion = BuildConfig.VERSION_NAME.substringBefore(' ').substringBefore('(')
         tvVersion.text = "模块 ${BuildConfig.VERSION_NAME.substringBefore(' ').substringBefore('(')}  ·  ${BuildConfig.VERSION_CODE}"
@@ -65,6 +87,105 @@ class MainActivity : Activity() {
         super.onResume()
         updateTargetVersionText()
         if (::btnLauncherIcon.isInitialized) updateLauncherIconButton()
+        XposedStatus.addListener(xposedListener)
+        applyXposedBadge()
+        applyLsposedStatus()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        XposedStatus.removeListener(xposedListener)
+    }
+
+    private fun applyXposedBadge() {
+        if (!::tvXposedStatus.isInitialized) return
+        val active = XposedStatus.isActive
+        tvXposedStatus.text = if (active) "启用" else "未启用"
+        tvXposedStatus.setTextColor(getColor(if (active) R.color.success else R.color.danger))
+        badgeXposed.setBackgroundResource(if (active) R.drawable.bg_badge_green else R.drawable.bg_badge_red)
+        badgeXposedDot.setBackgroundResource(if (active) R.drawable.bg_dot_small else R.drawable.bg_dot_small_red)
+    }
+
+    private fun applyLsposedStatus() {
+        if (!::tvLsposedStatus.isInitialized) return
+        val installed = isLsposedManagerInstalled()
+        tvLsposedStatus.text = if (installed) "已安装LSPosed" else "未安装LSPosed"
+        tvLsposedStatus.setTextColor(getColor(if (installed) R.color.success else R.color.danger))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isLsposedManagerInstalled(): Boolean = try {
+        if (appListScanAllowed()) {
+            packageManager.getInstalledPackages(0).any { info ->
+                info.packageName.equals(LSPOSED_MANAGER_PACKAGE, true) ||
+                    info.packageName.contains("lsposed", true)
+            }
+        } else {
+            packageManager.getPackageInfo(LSPOSED_MANAGER_PACKAGE, 0)
+            true
+        }
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun appListScanAllowed(): Boolean =
+        detectPrefs.getBoolean(KEY_APP_LIST_AGREED, false) && hasInstalledAppsPermission()
+
+    private fun hasInstalledAppsPermission(): Boolean = try {
+        if (checkSelfPermission("android.permission.QUERY_ALL_PACKAGES") != PackageManager.PERMISSION_GRANTED) {
+            false
+        } else {
+            val ops = getSystemService(android.app.AppOpsManager::class.java)
+            if (ops == null) true else {
+                val mode = ops.checkOpNoThrow("android:get_installed_apps", android.os.Process.myUid(), packageName)
+                mode != android.app.AppOpsManager.MODE_IGNORED && mode != android.app.AppOpsManager.MODE_ERRORED
+            }
+        }
+    } catch (_: Throwable) {
+        false
+    }
+
+    private val detectPrefs: android.content.SharedPreferences by lazy {
+        getSharedPreferences(PREF_DETECT, MODE_PRIVATE)
+    }
+
+    private fun maybeShowAppListNotice() {
+        if (isFinishing || isDestroyed) return
+        val prefs = detectPrefs
+        if (prefs.getBoolean(KEY_APP_LIST_SUPPRESSED, false)) return
+        val asked = prefs.getBoolean(KEY_APP_LIST_ASKED, false)
+        val agreed = prefs.getBoolean(KEY_APP_LIST_AGREED, false)
+        val revoked = agreed && !hasInstalledAppsPermission()
+        if (asked && !revoked) return
+        prefs.edit().putBoolean(KEY_APP_LIST_ASKED, true).apply()
+        ModernDialog.showConfirm(
+            activity = this,
+            title = "应用列表权限说明",
+            message = if (revoked) {
+                "你已在系统里关闭了本应用的「应用列表」权限。本模块申请该权限仅用于检测本机是否安装了 LSPosed：按包名匹配 org.lsposed.manager 或名称含 lsposed 的应用。\n\n不会收集、保存或上传你的应用列表，也不会用于任何其它用途。点「同意」后将前往系统设置页重新开启权限；点「暂不」则用单包方式做基础检测；点「不再提示」以后不再弹此说明。"
+            } else {
+                "本模块会申请读取已安装应用列表权限（QUERY_ALL_PACKAGES），该权限仅用于检测本机是否安装了 LSPosed：按包名匹配 org.lsposed.manager 或名称含 lsposed 的应用。\n\n不会收集、保存或上传你的应用列表，也不会用于任何其它用途。不同意时仍用单包方式做基础检测。"
+            },
+            positiveText = "同意",
+            negativeText = "暂不",
+            neutralText = if (revoked) "不再提示" else null,
+            onNeutral = { prefs.edit().putBoolean(KEY_APP_LIST_SUPPRESSED, true).apply() },
+        ) {
+            prefs.edit().putBoolean(KEY_APP_LIST_AGREED, true).apply()
+            if (!hasInstalledAppsPermission()) openAppDetailsSettings()
+            applyLsposedStatus()
+        }
+    }
+
+    private fun openAppDetailsSettings() {
+        Toast.makeText(this, "请在系统设置中重新开启本应用的「应用列表」权限", Toast.LENGTH_LONG).show()
+        try {
+            startActivity(
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))
+            )
+        } catch (_: Throwable) {
+            Toast.makeText(this, "请在系统设置中开启本应用的「应用列表」权限", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun launcherAlias(): ComponentName =

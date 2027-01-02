@@ -161,7 +161,6 @@ internal fun Hooks.applyCleanTop(act: Activity?) {
 internal fun Hooks.showStatusBar(act: Activity?) {
     if (act == null || NativeStatusBarState.creating) return
     try {
-        NativeStatusBarState.capture(act)
         gNativeSystemBars.restore(act.window, statusBar = true)
         applyNavigationBarPolicy(act)
         val keepVisible = StatusScreenRules.keepVisible(act)
@@ -200,7 +199,7 @@ internal fun Hooks.showNavBar(act: Activity?) {
 }
 
 internal fun Hooks.qualityNoticeBlockingEnabled(): Boolean {
-    return gMasterOn && gMaxQualityOn && gHideQualityNoticeOn
+    return gMasterOn && gHideQualityNoticeOn
 }
 
 internal fun Hooks.isKnownQualityNoticeView(view: View?): Boolean {

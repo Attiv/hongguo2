@@ -72,7 +72,7 @@ class Resources { val displayMetrics=DisplayMetrics() }
     'View.kt': '''package android.view
 import io.github.libxposed.api.Registry
 open class View{
- var parent:View?=kotlin.run { null };var isAttachedToWindow=true;var inCurrentWindow=true;var nativeVisibility=0;var nativeAlpha=1f;var translationX=0f;var translationY=0f;val resources=android.content.res.Resources();var layouts=0
+ var id:Int=0;var parent:View?=kotlin.run { null };var isAttachedToWindow=true;var inCurrentWindow=true;var nativeVisibility=0;var nativeAlpha=1f;var translationX=0f;var translationY=0f;val resources=android.content.res.Resources();var layouts=0
  var visibility:Int
   get()=nativeVisibility
   set(value){Registry.call(this,"setVisibility",arrayOf(Integer.TYPE),value){args ->nativeVisibility=args[0] as Int;}}
@@ -179,6 +179,8 @@ internal object Hooks {
     val gKnownSeriesToolbars=HashMap<View,Int>()
     val gKnownFeedSeriesEntryViews=HashMap<View,Boolean>()
     val gUiHiddenTargets=HashMap<View,Int>()
+    val gAlwaysHideIdSet=HashSet<Int>()
+    var gRelatedSearchHideOn=false
     val homeHeaders=HashSet<View>()
     val OVERSEA_EPISODE_STRIP=1
     fun isHomeTopTab(view:View)=view in homeHeaders
@@ -205,6 +207,7 @@ internal object Hooks {
     fun qualityNoticeBlockingEnabled()=false
     fun isKnownQualityNoticeView(view:View)=false
     fun restorePausedVideoInfoView(view:View) {}
+    fun applyHomeHeaderUi(view:View) {}
     fun setModuleVisibility(view:View,visibility:Int) { internalViewMutation { view.visibility=visibility } }
     fun cachedUiVisibility(view:View):Int? {
         if(!gMasterOn || gRestoreControlsOnPause&&gVideoPaused) return null
@@ -514,7 +517,7 @@ def main():
         (work / 'HostVersion.kt').write_text('package xyz.kejiyu.hongguo.hooks\ninternal object TargetNames {const val CN_PACKAGE="com.phoenix.read"}')
         for name, text in FILES.items():
             if name == 'Hooks.kt':
-                text = text.replace('internal object Hooks {', 'internal object Hooks {\n    var gPkg=TargetNames.CN_PACKAGE\n    var gTargetVersionCode=75117L')
+                text = text.replace('internal object Hooks {', 'internal object Hooks {\n    var gPkg=TargetNames.CN_PACKAGE\n    var gTargetVersionCode=75232L\n    fun isCnLegacy63599()=gPkg==TargetNames.CN_PACKAGE&&gTargetVersionCode==63599L')
             text = text.replace('__PRODUCTION_METHODS__', production)
             text = text.replace('__PRODUCTION_SETTERS__', setters).replace('__CACHED_HOME_RULE__', cached_rule)
             (work / name).write_text(text)

@@ -97,6 +97,7 @@ object TargetNames {
         val speedControllerSourceField: String = "",
         val speedControllerScopeMethod: String = "",
         val speedControllerCommitMethod: String = "",
+        val speedLayoutClass: String = "",
         val speedLayoutTextMethod: String = "",
 
         val downloadConfigClass: String = "",
@@ -122,6 +123,7 @@ object TargetNames {
         val kmpVipModel: String,
 
         val hideIdNames: List<String>,
+        val alwaysHideIdNames: List<String> = emptyList(),
         val rightContainerIdNames: List<String> = emptyList(),
         val progressIdNames: List<String>,
 
@@ -134,7 +136,31 @@ object TargetNames {
 
         val doubleTapLikeView: String = "",
 
+        val playerSpeedMethod: String = "",
+        val playerMediaKeyMethod: String = "",
+        val resolutionPreferenceMode: String = "",
+        val adVideoEndClass: String = "",
+        val hostUiFamily: String = "",
+        val fullscreenWatchField: String = "",
         val doubleTapHolderLikeMethod: String = "",
+        val glassFrameClass: String = "",
+        val glassBarClass: String = "",
+        val glassTabListMethod: String = "",
+        val glassItemClass: String = "",
+        val glassTypeMethod: String = "",
+        val glassTextMethod: String = "",
+        val glassActivityClass: String = "",
+        val glassSelectedField: String = "",
+        val glassNavigateMethod: String = "",
+
+        val watchStatRecordModel: String = "",
+        val listenModeConfigHost: String = "",
+        val listenModeConfigGetter: String = "",
+        val listenModeEntryClass: String = "",
+        val listenModeEntryMethod: String = "",
+        val danmakuFactoryClass: String = "",
+        val danmakuFactoryMethod: String = "",
+
     )
 
     internal val CN = Names(
@@ -213,11 +239,16 @@ object TargetNames {
         downloadConfigClass = "",
         kmpAcctService = emptyList(),
         kmpVipModel = "",
-        hideIdNames = listOf("book_container"),
+        hideIdNames = emptyList(),
+        alwaysHideIdNames = listOf("book_container"),
         rightContainerIdNames = listOf("hmv"),
         progressIdNames = listOf("htw"),
         doubleTapLikeView = "",
         doubleTapHolderLikeMethod = "",
+        listenModeConfigHost = "com.dragon.read.component.shortvideo.config.VideoListenModeConfig\$a",
+        listenModeConfigGetter = "a",
+        listenModeEntryClass = "com.dragon.read.component.shortvideo.impl.listenmode.p",
+        listenModeEntryMethod = "e",
     )
 
     internal val OVERSEA = Names(
@@ -296,6 +327,7 @@ object TargetNames {
         kmpAcctService = emptyList(),
         kmpVipModel = "",
         hideIdNames = emptyList(),
+        alwaysHideIdNames = emptyList(),
         rightContainerIdNames = emptyList(),
         progressIdNames = emptyList(),
         doubleTapLikeView = "",
@@ -307,6 +339,26 @@ object TargetNames {
         fun pickMiss(key: String, v: String?, fallback: String): String =
             if (!v.isNullOrBlank()) v else if (key in o.missed) "" else fallback
         return base.copy(
+            playerSpeedMethod = o.playerSpeedMethod.orEmpty(),
+            playerMediaKeyMethod = o.playerMediaKeyMethod.orEmpty(),
+            resolutionPreferenceMode = o.resolutionPreferenceMode.orEmpty(),
+            adVideoEndClass = o.adVideoEndClass.orEmpty(),
+            hostUiFamily = o.hostUiFamily.orEmpty(),
+            seriesToolbarProfile = if (o.hostUiFamily == "native_views") "none" else base.seriesToolbarProfile,
+            hideIdNames = if (o.hostUiFamily == "native_views") emptyList() else base.hideIdNames,
+            alwaysHideIdNames = if (o.hostUiFamily == "native_views") emptyList() else base.alwaysHideIdNames,
+            rightContainerIdNames = if (o.hostUiFamily == "native_views") emptyList() else base.rightContainerIdNames,
+            progressIdNames = if (o.hostUiFamily == "native_views") emptyList() else base.progressIdNames,
+            fullscreenWatchField = o.fullscreenWatchField.orEmpty(),
+            glassFrameClass = pickMiss("glassFrameClass", o.glassFrameClass, base.glassFrameClass),
+            glassBarClass = pickMiss("glassBarClass", o.glassBarClass, base.glassBarClass),
+            glassTabListMethod = pickMiss("glassTabListMethod", o.glassTabListMethod, base.glassTabListMethod),
+            glassItemClass = pickMiss("glassItemClass", o.glassItemClass, base.glassItemClass),
+            glassTypeMethod = pickMiss("glassTypeMethod", o.glassTypeMethod, base.glassTypeMethod),
+            glassTextMethod = pickMiss("glassTextMethod", o.glassTextMethod, base.glassTextMethod),
+            glassActivityClass = pickMiss("glassActivityClass", o.glassActivityClass, base.glassActivityClass),
+            glassSelectedField = pickMiss("glassSelectedField", o.glassSelectedField, base.glassSelectedField),
+            glassNavigateMethod = pickMiss("glassNavigateMethod", o.glassNavigateMethod, base.glassNavigateMethod),
             profileId = "AUTO-${if (base.packageName == CN_PACKAGE) "CN" else "OVERSEA"}-$detectedVersion",
             versionName = detectedVersion,
             shortHolder = pick(o.shortHolder, base.shortHolder),
@@ -375,6 +427,7 @@ object TargetNames {
             speedControllerSourceField = pickMiss("speedControllerSourceField", o.speedControllerSourceField, base.speedControllerSourceField),
             speedControllerScopeMethod = pickMiss("speedControllerScopeMethod", o.speedControllerScopeMethod, base.speedControllerScopeMethod),
             speedControllerCommitMethod = pickMiss("speedControllerCommitMethod", o.speedControllerCommitMethod, base.speedControllerCommitMethod),
+            speedLayoutClass = o.speedLayoutClass.orEmpty(),
             speedLayoutTextMethod = pickMiss("speedLayoutTextMethod", o.speedLayoutTextMethod, base.speedLayoutTextMethod),
             downloadConfigClass = pickMiss("downloadConfigClass", o.downloadConfigClass, base.downloadConfigClass),
             danmakuEntranceClass = pick(o.danmakuEntranceClass, base.danmakuEntranceClass.takeIf { detectedVersion == base.versionName }.orEmpty()),
@@ -395,6 +448,13 @@ object TargetNames {
             shortCleanManagerMethod = o.shortCleanManagerMethod.orEmpty(),
             autoplayPlayer = o.autoplayPlayer.orEmpty(),
             rightBindingMethods = o.rightBindingMethods.orEmpty(),
+            watchStatRecordModel = o.watchStatRecordModel.orEmpty(),
+            listenModeConfigHost = o.listenModeConfigHost.orEmpty(),
+            listenModeConfigGetter = o.listenModeConfigGetter.orEmpty(),
+            listenModeEntryClass = o.listenModeEntryClass.orEmpty(),
+            listenModeEntryMethod = o.listenModeEntryMethod.orEmpty(),
+            danmakuFactoryClass = o.danmakuFactoryClass.orEmpty(),
+            danmakuFactoryMethod = o.danmakuFactoryMethod.orEmpty(),
             progressBar = pick(o.progressBar, base.progressBar.takeIf { detectedVersion == base.versionName }.orEmpty()),
         )
     }

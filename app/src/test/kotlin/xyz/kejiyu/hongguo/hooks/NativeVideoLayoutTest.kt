@@ -130,6 +130,7 @@ class NativeVideoLayoutTest {
         StatusScreenPolicy.setSelected(prefs, "activity:${activity.javaClass.name}", true)
         StatusScreenPolicy.setEnabled(prefs, true)
         StatusScreenRules.changed()
+        NativeStatusBarState.capture(activity)
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         activity.window.attributes = activity.window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
@@ -148,6 +149,7 @@ class NativeVideoLayoutTest {
         Hooks.gCurrentActivity = activity
         Hooks.gStatusPauseShowOn = true
         Hooks.gVideoPaused = true
+        NativeStatusBarState.capture(activity)
         activity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         assertTrue(Hooks.shouldShowStatusBarOnPause(activity))
         Hooks.showStatusBar(activity)
