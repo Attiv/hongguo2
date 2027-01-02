@@ -51,6 +51,7 @@ internal object AutoFullscreen {
     private var sensorContext: Context? = kotlin.run { null }
     private var listening = false
     private var installed = false
+    private var unsupportedReported = false
     private var pendingAt = -1L
     private var exiting = false
     private var invoking = false
@@ -111,11 +112,9 @@ internal object AutoFullscreen {
         applyPosture(direction)
     }
 
-    private fun supported(): Boolean = when (Hooks.gPkg) {
-        TargetNames.CN_PACKAGE -> Hooks.gTargetVersionCode == CnHost.CODE
-        TargetNames.OVERSEA_PACKAGE -> Hooks.gTargetVersionCode == 74332L
-        else -> false
-    }
+    private fun supported(): Boolean = Hooks.gTargetVersionCode > 0L &&
+        Hooks.gTargetVersionCode != 63599L &&
+        (Hooks.gPkg == TargetNames.CN_PACKAGE || Hooks.gPkg == TargetNames.OVERSEA_PACKAGE)
 
     private fun gravityOn(): Boolean = AutoFullscreenContract.enabled(
         Hooks.gMasterOn, Hooks.gAutoFullscreenOn, supported(),
@@ -183,7 +182,7 @@ internal object AutoFullscreen {
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
         })
         Hooks.gCurrentActivity?.takeIf { it.hasWindowFocus() || Hooks.gUiActive }?.let(::resume)
-        LogUtil.info("横屏自动全屏：监听已安装 | entry=${method?.toGenericString() ?: "未命中，功能不启用"}")
+        LogUtil.info("横屏自动全屏：监听已安装 | entry=${method?.toGenericString() ?: "未命中，功能不启用"} | pkg=${Hooks.gPkg} | code=${Hooks.gTargetVersionCode} | supported=${supported()}")
     }
 
     private fun newListener(context: Context): AutoFullscreenSensor {
@@ -352,6 +351,14 @@ internal object AutoFullscreen {
         val activity = current.get()
         val gravity = gravityFeature()
         val flip = flipFeature(activity)
+        if ((Hooks.gAutoFullscreenOn || Hooks.gLandscapeFlipOn) && !supported()) {
+            if (!unsupportedReported) {
+                unsupportedReported = true
+                LogUtil.warn("横屏自动全屏：当前宿主版本不支持，重力翻转与横屏翻转不生效 | pkg=${Hooks.gPkg} | code=${Hooks.gTargetVersionCode} | entry=${entry != null}")
+            }
+        } else if (supported()) {
+            unsupportedReported = false
+        }
         if (!gravity) {
             clearPending()
             val page = owned.get()

@@ -5,10 +5,12 @@ import java.lang.reflect.Method
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
@@ -150,6 +152,42 @@ class MineBannerHideTest {
         run(module, method(), state(), composer)
         MineBannerHide.refresh()
         assertEquals(1, scope.hits)
+        MineBannerHide.setEnabled(null, false)
+    }
+
+    @Test fun nativeMineFragmentBannerContainerFollowsSwitch() {
+        val module = MainHook()
+        Hooks.gMasterOn = true
+        MineBannerHide.setEnabled(null, false)
+        MineBannerHide.install(module, javaClass.classLoader)
+        val fragmentClass = Class.forName("com.dragon.read.component.biz.impl.mine.HongguoMineFragmentV2")
+        val method = fragmentClass.declaredMethods.single { it.name == "onCreateContent" }
+        assertTrue(module.hooks.containsKey(method))
+        val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val container = android.widget.FrameLayout(activity)
+        val pager = com.dragon.read.widget.viewpager.AutoViewPager(activity)
+        container.addView(pager)
+        val fragment = fragmentClass.getDeclaredConstructor().newInstance()
+        fragmentClass.getDeclaredField("H2").apply { isAccessible = true }.set(fragment, pager)
+        val args = arrayOfNulls<Any?>(3)
+        val chain = object : XposedInterface.Chain {
+            override val thisObject: Any = fragment
+            override val args: List<Any?> = args.toList()
+            override fun proceed(): Any? = container
+            override fun proceed(args: Array<Any?>): Any? = container
+        }
+        MineBannerHide.setEnabled(null, true)
+        module.hooks.getValue(method).intercept(chain)
+        assertEquals(android.view.View.GONE, container.visibility)
+        assertEquals(android.view.View.GONE, MineBannerHide.nativeVisibility(container, android.view.View.VISIBLE))
+        assertNull(MineBannerHide.nativeVisibility(android.view.View(activity), android.view.View.VISIBLE))
+        MineBannerHide.setEnabled(null, false)
+        assertEquals(android.view.View.VISIBLE, container.visibility)
+        assertEquals(android.view.View.VISIBLE, MineBannerHide.nativeVisibility(container, android.view.View.VISIBLE))
+        Hooks.gMasterOn = false
+        MineBannerHide.setEnabled(null, true)
+        assertEquals(android.view.View.VISIBLE, container.visibility)
+        Hooks.gMasterOn = true
         MineBannerHide.setEnabled(null, false)
     }
 }

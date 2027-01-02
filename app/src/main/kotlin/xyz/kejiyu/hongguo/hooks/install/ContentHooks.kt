@@ -152,6 +152,12 @@ internal fun Hooks.installContentHooks(module: MainHook, classLoader: ClassLoade
                     args[0] = desired
                     return@Hooker chain.proceed(args)
                 }
+                MineBannerHide.nativeVisibility(view, requested)?.let { desired ->
+                    if (desired == requested) return@Hooker chain.proceed()
+                    val args = chain.args.toTypedArray()
+                    args[0] = desired
+                    return@Hooker chain.proceed(args)
+                }
                 recordConditionalNativeVisibility(view, requested)
                 if (allowRightNativeBind(view)) {
                     recordRightNativeVisibility(view, requested)

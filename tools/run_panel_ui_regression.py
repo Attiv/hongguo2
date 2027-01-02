@@ -545,6 +545,18 @@ fun a(state:qc6.c,flow:kotlinx.coroutines.flow.StateFlow<*>,c:Any?,f:Any?,m:Any?
 package com.dragon.read.kmp.mine.page.ui
 fun a(items:java.util.List<*>,pager:Any?,height:Float,flag:Boolean,first:Any?,second:Any?,modifier:Any?,composer:androidx.compose.runtime.l,i:Int,j:Int) {}
 """)
+        (work / 'MineNativePagerFixture.kt').write_text("""package com.dragon.read.widget.viewpager
+class AutoViewPager(context:android.content.Context):android.widget.FrameLayout(context) {
+ fun b(list:java.util.List<*>?) { last = list }
+ @JvmField var last:java.util.List<*>? = null
+}
+""")
+        (work / 'MineNativeFragmentFixture.kt').write_text("""package com.dragon.read.component.biz.impl.mine
+class HongguoMineFragmentV2 {
+ @JvmField var H2:com.dragon.read.widget.viewpager.AutoViewPager? = null
+ fun onCreateContent(inflater:android.view.LayoutInflater,parent:android.view.ViewGroup,state:android.os.Bundle):android.view.View? = parent
+}
+""")
         (work / 'SidebarRows.kt').write_text("""package com.dragon.read.leftslidepage
 import androidx.compose.runtime.*
 enum class FunctionItemType { RESERVE, OFFLINE_CACHE }
@@ -1493,7 +1505,7 @@ class a {fun d()=30}
                  source / 'hooks/MineCardsPolicy.kt', source / 'hooks/MineCardsContract.kt', source / 'hooks/MineCardsControls.kt', source / 'hooks/MineCardsEditor.kt', root / 'tools/panel_ui_tests/MineCardsEditorTest.kt', source / 'hooks/MineBannerHide.kt', root / 'tools/panel_ui_tests/MineBannerHideTest.kt',
                  source / 'hooks/MineSidebarPolicy.kt', source / 'hooks/MineSidebarContract.kt', source / 'hooks/MineSidebarControls.kt', source / 'hooks/MineSidebarEditor.kt', root / 'tools/panel_ui_tests/MineSidebarEditorTest.kt',
                  source / 'hooks/HomeMenuPolicy.kt', source / 'hooks/HomeMenuContract.kt', source / 'hooks/HomeMenuControls.kt', source / 'hooks/HomeMenuEditor.kt', root / 'tools/panel_ui_tests/HomeMenuEditorTest.kt',
-                 source / 'hooks/ControlOpacity.kt', args.progress_source or source / 'hooks/ProgressPin.kt', source / 'hooks/LegacySwipeViewport.kt', source / 'hooks/VideoBackground.kt', source / 'hooks/SolidColorPicker.kt', source / 'hooks/VideoBackgroundEditor.kt', source / 'hooks/FullscreenComment.kt', source / 'hooks/FullscreenCommentRequest.kt', source / 'hooks/DoubleTapCommentEditor.kt', root / 'tools/panel_ui_tests/FullscreenCommentTest.kt', *work.glob('Fullscreen*.kt'), work / 'SolidRoundFixture.kt', work / 'SolidHolderFixture.kt', root / 'tools/panel_ui_tests/VideoBackgroundTest.kt', source / 'hooks/ComposeUiContract.kt', source / 'hooks/CnHost.kt', source / 'hooks/SidebarSettingsPolicy.kt', source / 'hooks/SidebarSettingsEntry.kt', work / 'SidebarFragment.kt', work / 'SidebarState.kt', work / 'SidebarRows.kt', work / 'MineBannerStateFixture.kt', work / 'MineBannerStateFlowFixture.kt', work / 'MineBannerComposeFixture.kt', work / 'MineBannerItemComposeFixture.kt', source / 'hooks/PreplayOverlayOwnership.kt', source / 'hooks/PreplayOverlayRecovery.kt', source / 'hooks/StartupPlaybackBlock.kt', source / 'hooks/CommentTargetPolicy.kt', source / 'hooks/PlaybackReflectionCache.kt', work / 'SaasVideoData.kt',
+                 source / 'hooks/ControlOpacity.kt', args.progress_source or source / 'hooks/ProgressPin.kt', source / 'hooks/LegacySwipeViewport.kt', source / 'hooks/VideoBackground.kt', source / 'hooks/SolidColorPicker.kt', source / 'hooks/VideoBackgroundEditor.kt', source / 'hooks/FullscreenComment.kt', source / 'hooks/FullscreenCommentRequest.kt', source / 'hooks/DoubleTapCommentEditor.kt', root / 'tools/panel_ui_tests/FullscreenCommentTest.kt', *work.glob('Fullscreen*.kt'), work / 'SolidRoundFixture.kt', work / 'SolidHolderFixture.kt', root / 'tools/panel_ui_tests/VideoBackgroundTest.kt', source / 'hooks/ComposeUiContract.kt', source / 'hooks/CnHost.kt', source / 'hooks/SidebarSettingsPolicy.kt', source / 'hooks/SidebarSettingsEntry.kt', work / 'SidebarFragment.kt', work / 'SidebarState.kt', work / 'SidebarRows.kt', work / 'MineBannerStateFixture.kt', work / 'MineBannerStateFlowFixture.kt', work / 'MineBannerComposeFixture.kt', work / 'MineBannerItemComposeFixture.kt', work / 'MineNativePagerFixture.kt', work / 'MineNativeFragmentFixture.kt', source / 'hooks/PreplayOverlayOwnership.kt', source / 'hooks/PreplayOverlayRecovery.kt', source / 'hooks/StartupPlaybackBlock.kt', source / 'hooks/CommentTargetPolicy.kt', source / 'hooks/PlaybackReflectionCache.kt', work / 'SaasVideoData.kt',
                  work / 'PreplayApi.kt', work / 'MainHook.kt', work / 'NativePreplayService.kt', work / 'TTVideoEngine.kt', source / 'hooks/BottomTabPolicy.kt', source / 'hooks/NewFeatureContracts.kt', root / 'tools/panel_ui_tests/NewFeatureQueryTest.kt', source / 'hooks/WatchStatBoost.kt', root / 'tools/panel_ui_tests/WatchStatBoostTest.kt', source / 'hooks/LiquidGlassBar.kt', source / 'hooks/LiquidGlassView.kt', source / 'hooks/LiquidGlassButtons.kt', source / 'hooks/PlayerLayoutEditor.kt', root / 'tools/panel_ui_tests/PlayerLayoutEditorTest.kt', root / 'tools/panel_ui_tests/LiquidGlassButtonsTest.kt', source / 'hooks/LiquidVideoBackdrop.kt', source / 'hooks/LiquidSpringAnim.kt', source / 'hooks/LiquidGlassShaders.kt', source / 'hooks/LiquidGravityLight.kt', work / 'GlassBarScaleFixture.kt', root / 'tools/panel_ui_tests/LiquidGlassBarTest.kt', source / 'SmoothDialog.kt']
         subprocess.run(['java', '-cp', compiler, 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
                         '-no-stdlib', '-no-reflect', '-classpath', classpath, '-d', str(work / 'classes')]

@@ -16,7 +16,9 @@ object ModernDialog {
         message: String,
         positiveText: String,
         negativeText: String = "取消",
+        neutralText: String? = null,
         onNegative: (() -> Unit)? = null,
+        onNeutral: (() -> Unit)? = null,
         onPositive: () -> Unit,
     ) {
         if (activity.isFinishing) return
@@ -85,6 +87,27 @@ object ModernDialog {
             }
         }
 
+        val neutral = neutralText?.takeIf { it.isNotEmpty() }?.let { label ->
+            TextView(activity).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(activity.getColor(R.color.text_primary))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                background = rounded(activity.getColor(R.color.button_secondary), dp(activity, 15f).toFloat())
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    if (onNeutral == null) dialog.dismiss() else dialog.dismissAfter(onNeutral)
+                }
+            }
+        }
+
+        if (neutral != null) {
+            buttons.addView(neutral, LinearLayout.LayoutParams(0, dp(activity, 48f), 1f).apply {
+                marginEnd = dp(activity, 6f)
+            })
+        }
         buttons.addView(cancel, LinearLayout.LayoutParams(0, dp(activity, 48f), 1f).apply {
             marginEnd = dp(activity, 6f)
         })

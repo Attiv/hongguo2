@@ -3,10 +3,13 @@ package xyz.kejiyu.hongguo.hooks
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import io.github.libxposed.api.XposedInterface
 import java.lang.ref.WeakReference
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import xyz.kejiyu.hongguo.LogUtil
 import xyz.kejiyu.hongguo.MainHook
@@ -16,6 +19,10 @@ internal object MineBannerHide {
     private const val BANNER = "com.dragon.read.kmp.mine.page.ui.KmpMineLargeBannerKt"
     private const val STATE = "qc6.c"
     private const val ITEM_BANNER = "com.dragon.read.kmp.mine.page.ui.KmpMineBannerItemKt"
+    private const val MINE_FRAGMENT = "com.dragon.read.component.biz.impl.mine.HongguoMineFragmentV2"
+    private const val MINE_BANNER_PAGER = "com.dragon.read.widget.viewpager.AutoViewPager"
+    private class NativeItem(var visibility: Int)
+    private val nativeItems = WeakHashMap<View, NativeItem>()
     @Volatile var enabled = false
         private set
     private val main = Handler(Looper.getMainLooper())
@@ -44,6 +51,43 @@ internal object MineBannerHide {
             runCatching { invalidateScope?.invoke(scope) }
                 .onFailure { LogUtil.warn("我的页大横幅刷新未完成: ${it.javaClass.simpleName}") }
         } }
+        applyNative()
+    }
+
+    fun nativeVisibility(view: View, requested: Int): Int? {
+        if (Looper.myLooper() != Looper.getMainLooper()) return null
+        if (nativeItems.isEmpty()) return null
+        val item = nativeItems[view] ?: return null
+        item.visibility = requested
+        return if (Hooks.gMasterOn && enabled) View.GONE else requested
+    }
+
+    private fun applyNative() {
+        if (nativeItems.isEmpty()) return
+        val entries = nativeItems.entries.toList()
+        for (entry in entries) {
+            val view = entry.key ?: continue
+            val item = entry.value
+            val desired = if (Hooks.gMasterOn && enabled) View.GONE else item.visibility
+            if (view.visibility != desired) {
+                Hooks.internalViewMutation { view.visibility = desired }
+                view.requestLayout()
+                (view.parent as? View)?.requestLayout()
+            }
+        }
+    }
+
+    private fun registerNative(owner: Any, fields: List<Field>) {
+        var added = false
+        for (field in fields) {
+            val pager = runCatching { field.get(owner) as? View }.getOrNull() ?: continue
+            val container = (pager.parent as? View) ?: pager
+            if (nativeItems.containsKey(container)) continue
+            nativeItems[container] = NativeItem(container.visibility)
+            added = true
+            LogUtil.info("我的页原生横幅容器已记录 | ${container.javaClass.name}")
+        }
+        if (added) applyNative()
     }
 
     private fun rememberScope(composer: Any?) {
@@ -75,9 +119,34 @@ internal object MineBannerHide {
         val large = runCatching { installLargeBanner(module, loader) }
             .onFailure { LogUtil.warn("我的页大横幅隐藏未安装: ${it.javaClass.simpleName}") }
             .isSuccess
-        if (large) return
-        runCatching { installBannerItem(module, loader) }
-            .onFailure { LogUtil.warn("我的页横幅隐藏未安装: ${it.javaClass.simpleName}") }
+        if (!large) {
+            runCatching { installBannerItem(module, loader) }
+                .onFailure { LogUtil.warn("我的页横幅隐藏未安装: ${it.javaClass.simpleName}") }
+        }
+        runCatching { installNativeBanner(module, loader) }
+            .onFailure { LogUtil.warn("我的页原生横幅隐藏未安装: ${it.javaClass.simpleName}") }
+    }
+
+    private fun installNativeBanner(module: MainHook, loader: ClassLoader) {
+        val fragment = Class.forName(MINE_FRAGMENT, false, loader)
+        val pager = Class.forName(MINE_BANNER_PAGER, false, loader)
+        val fields = generateSequence<Class<*>>(fragment) { it.superclass }
+            .flatMap { it.declaredFields.asSequence() }
+            .filter { it.type == pager }.toList()
+        if (fields.isEmpty()) error("我的页原生横幅字段缺失")
+        fields.forEach { it.isAccessible = true }
+        val method = fragment.declaredMethods.singleOrNull { member ->
+            member.name == "onCreateContent" && member.returnType == View::class.java && member.parameterCount == 3
+        } ?: error("我的页原生横幅入口缺失或不唯一")
+        module.hook(method).setId("mineNativeBannerHide")
+            .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+            .intercept(XposedInterface.Hooker { chain ->
+                val result = chain.proceed()
+                val owner = chain.thisObject ?: return@Hooker result
+                registerNative(owner, fields)
+                result
+            })
+        LogUtil.info("我的页原生横幅隐藏已安装 | ${fragment.name}.${method.name}")
     }
 
     private fun installLargeBanner(module: MainHook, loader: ClassLoader) {
